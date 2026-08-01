@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>シンプルタイマー</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --sub: #6e6e73;
+    --accent: #0071e3;
+    --danger: #ff3b30;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0b0d;
+      --card: #1c1c1e;
+      --text: #f5f5f7;
+      --sub: #a1a1a6;
+      --accent: #0a84ff;
+      --danger: #ff453a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    transition: background 0.3s;
+    padding: 16px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 24px;
+    padding: 40px 32px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+    text-align: center;
+  }
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0 0 24px;
+    color: var(--sub);
+  }
+  .inputs {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .inputs.hidden { display: none; }
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .input-group label {
+    font-size: 12px;
+    color: var(--sub);
+    margin-top: 4px;
+  }
+  .input-group input {
+    width: 70px;
+    font-size: 28px;
+    text-align: center;
+    padding: 8px 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(128,128,128,0.3);
+    background: transparent;
+    color: var(--text);
+    -moz-appearance: textfield;
+  }
+  .input-group input::-webkit-outer-spin-button,
+  .input-group input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .display {
+    font-size: 64px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+    margin: 16px 0 28px;
+  }
+  .display.hidden { display: none; }
+  .progress {
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(128,128,128,0.2);
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .progress.hidden { display: none; }
+  .progress-bar {
+    height: 100%;
+    width: 100%;
+    background: var(--accent);
+    transition: width 0.2s linear;
+  }
+  .progress-bar.finished { background: var(--danger); }
+  .buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  button {
+    border: none;
+    border-radius: 14px;
+    padding: 14px 22px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.1s;
+  }
+  button:active { transform: scale(0.96); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  #startBtn { background: var(--accent); color: #fff; }
+  #pauseBtn { background: rgba(128,128,128,0.2); color: var(--text); }
+  #resetBtn { background: rgba(128,128,128,0.2); color: var(--text); }
+  .finished-text {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--danger);
+    margin-bottom: 16px;
+    display: none;
+  }
+  .finished-text.show { display: block; }
+  .presets {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .presets button {
+    background: rgba(128,128,128,0.12);
+    color: var(--text);
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>シンプルタイマー</h1>
+
+    <div class="presets" id="presets">
+      <button data-sec="60">1分</button>
+      <button data-sec="180">3分</button>
+      <button data-sec="300">5分</button>
+      <button data-sec="600">10分</button>
+      <button data-sec="1800">30分</button>
+    </div>
+
+    <div class="inputs" id="inputs">
+      <div class="input-group">
+        <input type="number" id="minInput" min="0" max="999" value="5">
+        <label>分</label>
+      </div>
+      <div class="input-group">
+        <input type="number" id="secInput" min="0" max="59" value="0">
+        <label>秒</label>
+      </div>
+    </div>
+
+    <div class="display hidden" id="display">05:00</div>
+
+    <div class="progress hidden" id="progress">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="finished-text" id="finishedText">⏰ 時間になりました！</div>
+
+    <div class="buttons">
+      <button id="startBtn">スタート</button>
+      <button id="pauseBtn" disabled>一時停止</button>
+      <button id="resetBtn" disabled>リセット</button>
+    </div>
+  </div>
+
+<script>
+  const minInput = document.getElementById('minInput');
+  const secInput = document.getElementById('secInput');
+  const inputs = document.getElementById('inputs');
+  const display = document.getElementById('display');
+  const progress = document.getElementById('progress');
+  const progressBar = document.getElementById('progressBar');
+  const finishedText = document.getElementById('finishedText');
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const presets = document.getElementById('presets');
+
+  let totalSeconds = 0;
+  let remaining = 0;
+  let timerId = null;
+  let running = false;
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function updateDisplay() {
+    display.textContent = formatTime(remaining);
+    const ratio = totalSeconds > 0 ? remaining / totalSeconds : 0;
+    progressBar.style.width = `${ratio * 100}%`;
+  }
+
+  function playBeep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      for (let i = 0; i < 3; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.value = 0.2;
+        osc.connect(gain).connect(ctx.destination);
+        const start = ctx.currentTime + i * 0.5;
+        osc.start(start);
+        osc.stop(start + 0.3);
+      }
+    } catch (e) { /* audio not available */ }
+  }
+
+  function setFromInputs() {
+    const m = Math.max(0, parseInt(minInput.value, 10) || 0);
+    const s = Math.max(0, Math.min(59, parseInt(secInput.value, 10) || 0));
+    totalSeconds = m * 60 + s;
+    remaining = totalSeconds;
+  }
+
+  function start() {
+    if (running) return;
+    if (remaining <= 0) {
+      setFromInputs();
+      if (totalSeconds <= 0) return;
+    }
+    if (timerId === null && remaining === totalSeconds) {
+      inputs.classList.add('hidden');
+      display.classList.remove('hidden');
+      progress.classList.remove('hidden');
+      progressBar.classList.remove('finished');
+      finishedText.classList.remove('show');
+      updateDisplay();
+    }
+    running = true;
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    resetBtn.disabled = false;
+    timerId = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        remaining = 0;
+        updateDisplay();
+        finish();
+        return;
+      }
+      updateDisplay();
+    }, 1000);
+  }
+
+  function pause() {
+    if (!running) return;
+    clearInterval(timerId);
+    timerId = null;
+    running = false;
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+  }
+
+  function finish() {
+    clearInterval(timerId);
+    timerId = null;
+    running = false;
+    startBtn.disabled = true;
+    pauseBtn.disabled = true;
+    progressBar.classList.add('finished');
+    finishedText.classList.add('show');
+    playBeep();
+  }
+
+  function reset() {
+    clearInterval(timerId);
+    timerId = null;
+    running = false;
+    totalSeconds = 0;
+    remaining = 0;
+    inputs.classList.remove('hidden');
+    display.classList.add('hidden');
+    progress.classList.add('hidden');
+    finishedText.classList.remove('show');
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    resetBtn.disabled = true;
+  }
+
+  startBtn.addEventListener('click', start);
+  pauseBtn.addEventListener('click', pause);
+  resetBtn.addEventListener('click', reset);
+
+  presets.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-sec]');
+    if (!btn) return;
+    const sec = parseInt(btn.dataset.sec, 10);
+    minInput.value = Math.floor(sec / 60);
+    secInput.value = sec % 60;
+  });
+</script>
+</body>
+</html>
